@@ -19,7 +19,6 @@
 
 #include "ui/ExtrudeTool.h"
 
-#include "Preferences.h"
 #include "base/Logger.h"
 #include "base/PreferenceManager.h"
 #include "mdl/BrushFace.h"
@@ -36,6 +35,7 @@
 #include "mdl/PickResult.h"
 #include "mdl/Polyhedron.h"
 #include "mdl/TransactionScope.h"
+#include "prefs/Preferences.h"
 #include "ui/MapDocument.h"
 
 #include "kd/contracts.h"
