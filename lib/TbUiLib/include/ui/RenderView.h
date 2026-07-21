@@ -19,13 +19,17 @@
 
 #pragma once
 
+#include <QCursor>
 #include <QElapsedTimer>
 #include <QOpenGLWidget>
+#include <QPoint>
+#include <QPointF>
 
 #include "Color.h"
 #include "NotifierConnection.h"
 #include "ui/InputEvent.h"
 
+#include <optional>
 #include <string>
 
 class QOpenGLFunctions_2_1;
@@ -48,9 +52,30 @@ class RenderView : public QOpenGLWidget, public InputEventProcessor
 {
   Q_OBJECT
 private:
+  /**
+   * State kept while the mouse cursor is locked, see lockMouseCursor.
+   */
+  struct MouseCursorLock
+  {
+    /** The cursor shape to restore once the cursor is released. */
+    QCursor cursor;
+    /** The screen position to return the cursor to once it is released. */
+    QPoint origin;
+    /** The screen position that the next motion is measured against. */
+    QPointF lastPos;
+    /**
+     * The screen position the cursor was last warped away from, as long as motion events
+     * predating that warp may still be delivered. See mouseMoveEvent.
+     */
+    std::optional<QPointF> warpedFrom;
+    /** The widget position reported to the event recorder, see mouseMoveEvent. */
+    QPointF reportedPos;
+  };
+
   Color m_focusColor;
   AppController& m_appController;
   InputEventRecorder m_eventRecorder;
+  std::optional<MouseCursorLock> m_mouseCursorLock;
 
   NotifierConnection m_notifierConnection;
 
@@ -80,6 +105,18 @@ protected: // QWindow overrides
   void mouseReleaseEvent(QMouseEvent* event) override;
   void wheelEvent(QWheelEvent* event) override;
   bool event(QEvent* event) override;
+
+protected:
+  /**
+   * Hides the mouse cursor and keeps it away from the edges of the screen, or releases it
+   * again. While the cursor is locked, mouse motion is still reported in full, so the
+   * user can keep moving the mouse in one direction indefinitely without running into the
+   * edge of the screen. Releasing the cursor reveals it where it was locked.
+   */
+  void lockMouseCursor(bool locked);
+
+private:
+  void recordLockedMouseMoveEvent(const QMouseEvent& event);
 
 protected:
   gl::VboManager& vboManager();

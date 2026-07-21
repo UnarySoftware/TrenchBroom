@@ -102,6 +102,13 @@ public: // event handling
   void mouseMove(ToolChain& chain, const InputState& inputState) const;
 
   bool dragging() const;
+
+  /**
+   * Returns whether the gesture currently in progress, if any, wants the mouse cursor to
+   * be hidden and pinned in place.
+   */
+  bool locksMouseCursor() const;
+
   void startMouseDrag(ToolChain& chain, const InputState& inputState);
   bool mouseDrag(const InputState& inputState);
   void endMouseDrag(const InputState& inputState);

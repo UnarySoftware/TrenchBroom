@@ -19,10 +19,14 @@
 
 #include "ui/RenderView.h"
 
+#include <QCursor>
 #include <QDateTime>
+#include <QMouseEvent>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions_2_1>
 #include <QPalette>
+#include <QRect>
+#include <QScreen>
 #include <QTimer>
 #include <QWidget>
 
@@ -136,6 +140,13 @@ void RenderView::mouseDoubleClickEvent(QMouseEvent* event)
 
 void RenderView::mouseMoveEvent(QMouseEvent* event)
 {
+  if (m_mouseCursorLock)
+  {
+    recordLockedMouseMoveEvent(*event);
+    update();
+    return;
+  }
+
   m_eventRecorder.recordEvent(mouseEventWithFullPrecisionLocalPos(this, event));
   update();
 }
@@ -172,6 +183,109 @@ bool RenderView::event(QEvent* event)
 
   // Let the base class handle all other events normally
   return QOpenGLWidget::event(event);
+}
+
+namespace
+{
+
+qreal squaredDistance(const QPointF& lhs, const QPointF& rhs)
+{
+  const auto diff = lhs - rhs;
+  return QPointF::dotProduct(diff, diff);
+}
+
+/**
+ * The region the cursor is kept in while it is locked. Chosen to stay well clear of the
+ * edges of the screen, but large enough that the cursor rarely has to be warped.
+ */
+QRect cursorSafeRegion(const QScreen& screen)
+{
+  const auto rect = screen.geometry();
+  const auto marginX = rect.width() / 4;
+  const auto marginY = rect.height() / 4;
+  return rect.adjusted(marginX, marginY, -marginX, -marginY);
+}
+
+} // namespace
+
+void RenderView::recordLockedMouseMoveEvent(const QMouseEvent& event)
+{
+  auto& lock = *m_mouseCursorLock;
+  const auto globalPos = event.globalPosition();
+
+  // Warping the cursor only takes effect once the motion events that were already queued
+  // behind it have been delivered, so those still arrive carrying their pre warp
+  // coordinates. Recognize them by being nearer to where the cursor was warped away from
+  // than to where it was warped to, and measure them against that position - otherwise
+  // their motion would come out as the length of the warp.
+  const auto predatesWarp = lock.warpedFrom
+                            && squaredDistance(globalPos, *lock.warpedFrom)
+                                 < squaredDistance(globalPos, lock.lastPos);
+
+  const auto delta = globalPos - (predatesWarp ? *lock.warpedFrom : lock.lastPos);
+  if (predatesWarp)
+  {
+    lock.warpedFrom = globalPos;
+  }
+  else
+  {
+    lock.warpedFrom = std::nullopt;
+    lock.lastPos = globalPos;
+  }
+
+  // The cursor gets warped back to the middle of the screen, so we cannot report its
+  // actual position. Instead we keep accumulating the motion into a position that is free
+  // to leave the widget. Gestures that lock the cursor only consume relative motion, so
+  // only the difference between successive positions matters.
+  lock.reportedPos += delta;
+
+  const auto& reportedPos = lock.reportedPos;
+  auto lockedEvent = QMouseEvent{
+    event.type(),
+    reportedPos,
+    reportedPos,
+    globalPos,
+    event.button(),
+    event.buttons(),
+    event.modifiers(),
+    event.source()};
+  m_eventRecorder.recordEvent(lockedEvent);
+
+  // Recenter the cursor once it strays towards the edge of the screen, where it would
+  // otherwise stop and cut the gesture short. Warping only then rather than after every
+  // motion event keeps the number of events predating a warp to a minimum.
+  const auto safeRegion = cursorSafeRegion(*screen());
+  if (!safeRegion.contains(lock.lastPos.toPoint()))
+  {
+    const auto target = safeRegion.center();
+    lock.warpedFrom = lock.lastPos;
+    lock.lastPos = QPointF{target};
+    QCursor::setPos(target);
+  }
+}
+
+void RenderView::lockMouseCursor(const bool locked)
+{
+  if (locked == m_mouseCursorLock.has_value())
+  {
+    return;
+  }
+
+  if (locked)
+  {
+    const auto origin = QCursor::pos();
+    m_mouseCursorLock = MouseCursorLock{
+      cursor(), origin, QPointF{origin}, std::nullopt, QPointF{mapFromGlobal(origin)}};
+    setCursor(Qt::BlankCursor);
+  }
+  else
+  {
+    // The cursor has been roaming the screen invisibly, so put it back where the gesture
+    // started before revealing it again.
+    QCursor::setPos(m_mouseCursorLock->origin);
+    setCursor(m_mouseCursorLock->cursor);
+    m_mouseCursorLock = std::nullopt;
+  }
 }
 
 void RenderView::paintGL()
@@ -284,31 +398,32 @@ void RenderView::renderFocusIndicator(gl::Gl& gl)
     gl.disable(GL_DEPTH_TEST);
 
     using Vertex = gl::VertexTypes::P3C4::Vertex;
-    auto array = gl::VertexArray::move(std::vector{
-      // top
-      Vertex{{0.0f, 0.0f, 0.0f}, outer.toVec()},
-      Vertex{{w, 0.0f, 0.0f}, outer.toVec()},
-      Vertex{{w - t, t, 0.0f}, inner.toVec()},
-      Vertex{{t, t, 0.0f}, inner.toVec()},
+    auto array = gl::VertexArray::move(
+      std::vector{
+        // top
+        Vertex{{0.0f, 0.0f, 0.0f}, outer.toVec()},
+        Vertex{{w, 0.0f, 0.0f}, outer.toVec()},
+        Vertex{{w - t, t, 0.0f}, inner.toVec()},
+        Vertex{{t, t, 0.0f}, inner.toVec()},
 
-      // right
-      Vertex{{w, 0.0f, 0.0f}, outer.toVec()},
-      Vertex{{w, h, 0.0f}, outer.toVec()},
-      Vertex{{w - t, h - t, 0.0f}, inner.toVec()},
-      Vertex{{w - t, t, 0.0f}, inner.toVec()},
+        // right
+        Vertex{{w, 0.0f, 0.0f}, outer.toVec()},
+        Vertex{{w, h, 0.0f}, outer.toVec()},
+        Vertex{{w - t, h - t, 0.0f}, inner.toVec()},
+        Vertex{{w - t, t, 0.0f}, inner.toVec()},
 
-      // bottom
-      Vertex{{w, h, 0.0f}, outer.toVec()},
-      Vertex{{0.0f, h, 0.0f}, outer.toVec()},
-      Vertex{{t, h - t, 0.0f}, inner.toVec()},
-      Vertex{{w - t, h - t, 0.0f}, inner.toVec()},
+        // bottom
+        Vertex{{w, h, 0.0f}, outer.toVec()},
+        Vertex{{0.0f, h, 0.0f}, outer.toVec()},
+        Vertex{{t, h - t, 0.0f}, inner.toVec()},
+        Vertex{{w - t, h - t, 0.0f}, inner.toVec()},
 
-      // left
-      Vertex{{0.0f, h, 0.0f}, outer.toVec()},
-      Vertex{{0.0f, 0.0f, 0.0f}, outer.toVec()},
-      Vertex{{t, t, 0.0f}, inner.toVec()},
-      Vertex{{t, h - t, 0.0f}, inner.toVec()},
-    });
+        // left
+        Vertex{{0.0f, h, 0.0f}, outer.toVec()},
+        Vertex{{0.0f, 0.0f, 0.0f}, outer.toVec()},
+        Vertex{{t, t, 0.0f}, inner.toVec()},
+        Vertex{{t, h - t, 0.0f}, inner.toVec()},
+      });
 
     array.prepare(gl, vboManager());
 

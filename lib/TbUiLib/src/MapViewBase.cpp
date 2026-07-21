@@ -1170,6 +1170,11 @@ void MapViewBase::doShowPopupMenu()
   QMetaObject::invokeMethod(this, "showPopupMenuLater", Qt::QueuedConnection);
 }
 
+void MapViewBase::doSetMouseCursorLocked(const bool locked)
+{
+  lockMouseCursor(locked);
+}
+
 void MapViewBase::showPopupMenuLater()
 {
   beforePopupMenu();
@@ -1245,8 +1250,9 @@ void MapViewBase::showPopupMenuLater()
   }
 
   const auto moveSelectionToItems = moveSelectionTo->actions();
-  moveSelectionTo->setEnabled(std::ranges::any_of(
-    moveSelectionToItems, [](QAction* action) { return action->isEnabled(); }));
+  moveSelectionTo->setEnabled(
+    std::ranges::any_of(
+      moveSelectionToItems, [](QAction* action) { return action->isEnabled(); }));
 
   if (selectedObjectLayers.size() == 1u)
   {
@@ -1298,13 +1304,14 @@ void MapViewBase::showPopupMenuLater()
       menu.addAction(tr("Make Structural"), this, &MapViewBase::makeStructural);
     moveToWorldAction->setEnabled(canMakeStructural());
 
-    const auto isEntity = newBrushParent->accept(kdl::overload(
-      [](const mdl::WorldNode&) { return false; },
-      [](const mdl::LayerNode&) { return false; },
-      [](const mdl::GroupNode&) { return false; },
-      [](const mdl::EntityNode&) { return true; },
-      [](const mdl::BrushNode&) { return false; },
-      [](const mdl::PatchNode&) { return false; }));
+    const auto isEntity = newBrushParent->accept(
+      kdl::overload(
+        [](const mdl::WorldNode&) { return false; },
+        [](const mdl::LayerNode&) { return false; },
+        [](const mdl::GroupNode&) { return false; },
+        [](const mdl::EntityNode&) { return true; },
+        [](const mdl::BrushNode&) { return false; },
+        [](const mdl::PatchNode&) { return false; }));
 
     if (isEntity)
     {
@@ -1368,10 +1375,11 @@ void MapViewBase::beforePopupMenu() {}
  */
 void MapViewBase::dragEnterEvent(QDragEnterEvent* dragEnterEvent)
 {
-  if (dragEnter(
-        static_cast<float>(dragEnterEvent->position().x()),
-        static_cast<float>(dragEnterEvent->position().y()),
-        dragEnterEvent->mimeData()->text().toStdString()))
+  if (
+    dragEnter(
+      static_cast<float>(dragEnterEvent->position().x()),
+      static_cast<float>(dragEnterEvent->position().y()),
+      dragEnterEvent->mimeData()->text().toStdString()))
   {
     dragEnterEvent->acceptProposedAction();
   }

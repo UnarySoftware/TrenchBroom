@@ -21,7 +21,9 @@
 
 #include "PreferenceManager.h"
 #include "Preferences.h"
+#include "gl/AttrString.h"
 #include "gl/Camera.h"
+#include "render/RealSize.h"
 #include "render/RenderContext.h"
 #include "render/RenderService.h"
 #include "render/TextAnchor.h"
@@ -354,6 +356,18 @@ private:
   }
 };
 
+gl::AttrString sizeString(const char* label, const double size)
+{
+  auto result = gl::AttrString{};
+  result.appendCentered(fmt::format("{}: {}", label, size));
+  if (pref(Preferences::ShowRealSize))
+  {
+    result.appendCentered(
+      formatRealSize(size, double(pref(Preferences::CentimetersPerUnit))));
+  }
+  return result;
+}
+
 } // namespace
 
 SelectionBoundsRenderer::SelectionBoundsRenderer(const vm::bbox3d& bounds)
@@ -397,10 +411,11 @@ void SelectionBoundsRenderer::renderSize2D(
 
   auto renderService = RenderService{renderContext, renderBatch};
   renderService.setForegroundColor(pref(Preferences::InfoOverlayTextColor));
-  renderService.setBackgroundColor(RgbaF{
-    pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
-    pref(Preferences::WeakInfoOverlayBackgroundAlpha),
-  });
+  renderService.setBackgroundColor(
+    RgbaF{
+      pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
+      pref(Preferences::WeakInfoOverlayBackgroundAlpha),
+    });
   renderService.setShowOccludedObjects();
 
   const auto& camera = renderContext.camera();
@@ -412,8 +427,7 @@ void SelectionBoundsRenderer::renderSize2D(
     if (direction[i] == 0.0f)
     {
       renderService.renderString(
-        fmt::format("{}: {}", labels[i], boundsSize[i]),
-        SizeTextAnchor2D{m_bounds, i, camera});
+        sizeString(labels[i], boundsSize[i]), SizeTextAnchor2D{m_bounds, i, camera});
     }
   }
 }
@@ -425,17 +439,18 @@ void SelectionBoundsRenderer::renderSize3D(
 
   auto renderService = RenderService{renderContext, renderBatch};
   renderService.setForegroundColor(pref(Preferences::InfoOverlayTextColor));
-  renderService.setBackgroundColor(RgbaF{
-    pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
-    pref(Preferences::WeakInfoOverlayBackgroundAlpha),
-  });
+  renderService.setBackgroundColor(
+    RgbaF{
+      pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
+      pref(Preferences::WeakInfoOverlayBackgroundAlpha),
+    });
   renderService.setShowOccludedObjects();
 
   const auto boundsSize = correct(m_bounds.size());
   for (size_t i = 0; i < 3; ++i)
   {
     renderService.renderString(
-      fmt::format("{}: {}", labels[i], boundsSize[i]),
+      sizeString(labels[i], boundsSize[i]),
       SizeTextAnchor3D{m_bounds, i, renderContext.camera()});
   }
 }
@@ -445,10 +460,11 @@ void SelectionBoundsRenderer::renderMinMax(
 {
   auto renderService = RenderService{renderContext, renderBatch};
   renderService.setForegroundColor(pref(Preferences::InfoOverlayTextColor));
-  renderService.setBackgroundColor(RgbaF{
-    pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
-    pref(Preferences::WeakInfoOverlayBackgroundAlpha),
-  });
+  renderService.setBackgroundColor(
+    RgbaF{
+      pref(Preferences::InfoOverlayBackgroundColor).to<RgbF>(),
+      pref(Preferences::WeakInfoOverlayBackgroundAlpha),
+    });
   renderService.setShowOccludedObjects();
 
   renderService.renderString(

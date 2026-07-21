@@ -354,6 +354,7 @@ public: // implement InputEventProcessor interface
 
 private: // implement ToolBoxConnector
   void doShowPopupMenu() override;
+  void doSetMouseCursorLocked(bool locked) override;
 public slots:
   void showPopupMenuLater();
 

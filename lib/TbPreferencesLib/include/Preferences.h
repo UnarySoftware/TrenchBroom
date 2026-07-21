@@ -78,6 +78,9 @@ inline auto PortalFileFillColor =
   Preference<Color>{"render/Colors/Portal file fill", RgbaF{1.0f, 0.4f, 0.4f, 0.2f}};
 inline auto ShowFPS = Preference<bool>{"render/Show FPS", false};
 
+inline auto ShowRealSize = Preference<bool>{"render/Show real size", false};
+inline auto CentimetersPerUnit = Preference<float>{"render/Centimeters per unit", 2.54f};
+
 Preference<Color>& axisColor(vm::axis::type axis);
 
 inline auto CompassBackgroundColor = Preference<Color>{

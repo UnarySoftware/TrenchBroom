@@ -126,6 +126,12 @@ private:
   MouseButtonState mouseButton(const MouseEvent& event);
   void mouseMoved(float x, float y);
 
+  /**
+   * Locks or releases the mouse cursor according to the gesture in progress, if any.
+   * Call after anything that may have started or ended a gesture.
+   */
+  void updateMouseCursorLock();
+
   void processGestureStart(const GestureEvent& event);
   void processGestureEnd(const GestureEvent& event);
   void processGesturePan(const GestureEvent& event);
@@ -139,6 +145,7 @@ private:
   virtual PickRequest pickRequest(float x, float y) const = 0;
   virtual mdl::PickResult pick(const vm::ray3d& pickRay) const = 0;
   virtual void doShowPopupMenu();
+  virtual void doSetMouseCursorLocked(bool locked);
 
   deleteCopyAndMove(ToolBoxConnector);
 };

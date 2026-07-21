@@ -32,6 +32,7 @@
 #include "ui/FormWithSectionsLayout.h"
 #include "ui/QStyleUtils.h"
 #include "ui/SliderWithLabel.h"
+#include "ui/SpinControl.h"
 #include "ui/ViewConstants.h"
 
 #include "kd/contracts.h"
@@ -157,6 +158,29 @@ QWidget* ViewPreferencePane::createViewPreferences()
   m_showAxes->setToolTip(
     "Toggle showing the coordinate system axes in the 3D editing view.");
 
+  m_showRealSize = new QCheckBox{};
+  m_showRealSize->setToolTip(
+    "Toggle showing the real world size in addition to the size in units in the size "
+    "labels of the editing views.");
+
+  m_centimetersPerUnit = new SpinControl{};
+  m_centimetersPerUnit->setRange(0.001, 1000.0);
+  m_centimetersPerUnit->setDigits(0, 3);
+  m_centimetersPerUnit->setIncrements(0.1, 1.0, 0.01);
+  m_centimetersPerUnit->setMaximumWidth(100);
+
+  auto* centimetersPerUnitInfo = new QLabel{};
+  centimetersPerUnitInfo->setText(tr("Centimeters per unit"));
+  setInfoStyle(centimetersPerUnitInfo);
+
+  auto* realSizeLayout = new QHBoxLayout{};
+  realSizeLayout->addWidget(m_showRealSize);
+  realSizeLayout->addSpacing(LayoutConstants::NarrowHMargin);
+  realSizeLayout->addWidget(m_centimetersPerUnit);
+  realSizeLayout->addSpacing(LayoutConstants::NarrowHMargin);
+  realSizeLayout->addWidget(centimetersPerUnitInfo, 1);
+  realSizeLayout->setContentsMargins(0, 0, 0, 0);
+
   m_filterModeCombo = new QComboBox{};
   m_filterModeCombo->setToolTip("Sets the texture filtering mode in the editing views.");
   for (const auto& filterMode : FilterModes)
@@ -206,6 +230,7 @@ QWidget* ViewPreferencePane::createViewPreferences()
   layout->addRow("Grid", m_gridAlphaSlider);
   layout->addRow("FOV", m_fovSlider);
   layout->addRow("Show axes", m_showAxes);
+  layout->addRow("Show real size", realSizeLayout);
   layout->addRow("Filter mode", m_filterModeCombo);
   layout->addRow("Enable multisampling", m_enableMsaa);
 
@@ -250,6 +275,16 @@ void ViewPreferencePane::bindEvents()
     this,
     &ViewPreferencePane::showAxesChanged);
   connect(
+    m_showRealSize,
+    &QCheckBox::checkStateChanged,
+    this,
+    &ViewPreferencePane::showRealSizeChanged);
+  connect(
+    m_centimetersPerUnit,
+    QOverload<double>::of(&SpinControl::valueChanged),
+    this,
+    &ViewPreferencePane::centimetersPerUnitChanged);
+  connect(
     m_enableMsaa,
     &QCheckBox::checkStateChanged,
     this,
@@ -290,6 +325,8 @@ void ViewPreferencePane::doResetToDefaults()
   prefs.resetToDefault(Preferences::GridAlpha);
   prefs.resetToDefault(Preferences::CameraFov);
   prefs.resetToDefault(Preferences::ShowAxes);
+  prefs.resetToDefault(Preferences::ShowRealSize);
+  prefs.resetToDefault(Preferences::CentimetersPerUnit);
   prefs.resetToDefault(Preferences::EnableMSAA);
   prefs.resetToDefault(Preferences::TextureMinFilter);
   prefs.resetToDefault(Preferences::TextureMagFilter);
@@ -309,6 +346,8 @@ void ViewPreferencePane::updateControls()
   const auto filterModeBlocker = QSignalBlocker{m_filterModeCombo};
 
   const auto showAxesBlocker = QSignalBlocker{m_showAxes};
+  const auto showRealSizeBlocker = QSignalBlocker{m_showRealSize};
+  const auto centimetersPerUnitBlocker = QSignalBlocker{m_centimetersPerUnit};
   const auto enableMsaaBlocker = QSignalBlocker{m_enableMsaa};
   const auto themeBlocker = QSignalBlocker{m_themeCombo};
 
@@ -335,6 +374,10 @@ void ViewPreferencePane::updateControls()
   }
 
   m_showAxes->setChecked(prefs.getPendingValue(Preferences::ShowAxes));
+  m_showRealSize->setChecked(prefs.getPendingValue(Preferences::ShowRealSize));
+  m_centimetersPerUnit->setValue(
+    double(prefs.getPendingValue(Preferences::CentimetersPerUnit)));
+  m_centimetersPerUnit->setEnabled(prefs.getPendingValue(Preferences::ShowRealSize));
   m_enableMsaa->setChecked(prefs.getPendingValue(Preferences::EnableMSAA));
   m_themeCombo->setCurrentIndex(
     findThemeIndex(QString::fromStdString(prefs.getPendingValue(Preferences::Theme))));
@@ -423,6 +466,20 @@ void ViewPreferencePane::showAxesChanged(const int state)
   const auto value = state == Qt::Checked;
   auto& prefs = PreferenceManager::instance();
   prefs.set(Preferences::ShowAxes, value);
+}
+
+void ViewPreferencePane::showRealSizeChanged(const int state)
+{
+  const auto value = state == Qt::Checked;
+  auto& prefs = PreferenceManager::instance();
+  prefs.set(Preferences::ShowRealSize, value);
+  m_centimetersPerUnit->setEnabled(value);
+}
+
+void ViewPreferencePane::centimetersPerUnitChanged(const double value)
+{
+  auto& prefs = PreferenceManager::instance();
+  prefs.set(Preferences::CentimetersPerUnit, float(value));
 }
 
 void ViewPreferencePane::enableMsaaChanged(const int state)

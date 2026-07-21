@@ -130,7 +130,9 @@ bool ToolBoxConnector::cancel()
   contract_pre(m_toolBox != nullptr);
 
   m_inputState.setAnyToolDragging(m_toolBox->dragging());
-  return m_toolBox->cancel(*m_toolChain);
+  const auto cancelled = m_toolBox->cancel(*m_toolChain);
+  updateMouseCursorLock();
+  return cancelled;
 }
 
 void ToolBoxConnector::setRenderOptions(render::RenderContext& renderContext)
@@ -361,6 +363,7 @@ void ToolBoxConnector::processDragStart(const MouseEvent& event)
   updatePickResult();
 
   m_toolBox->startMouseDrag(*m_toolChain, m_inputState);
+  updateMouseCursorLock();
 }
 
 void ToolBoxConnector::processDrag(const MouseEvent& event)
@@ -379,6 +382,7 @@ void ToolBoxConnector::processDragEnd(const MouseEvent&)
   {
     m_toolBox->endMouseDrag(m_inputState);
   }
+  updateMouseCursorLock();
 }
 
 MouseButtonState ToolBoxConnector::mouseButton(const MouseEvent& event)
@@ -405,6 +409,11 @@ void ToolBoxConnector::mouseMoved(const float x, const float y)
   const auto dy = y - m_lastMousePos.y();
   m_inputState.mouseMove(x, y, dx, dy);
   m_lastMousePos = {x, y};
+}
+
+void ToolBoxConnector::updateMouseCursorLock()
+{
+  doSetMouseCursorLocked(m_toolBox->locksMouseCursor());
 }
 
 void ToolBoxConnector::processGestureStart(const GestureEvent&)
@@ -449,11 +458,14 @@ bool ToolBoxConnector::cancelDrag()
   if (m_toolBox->dragging())
   {
     m_toolBox->cancelMouseDrag();
+    updateMouseCursorLock();
     return true;
   }
   return false;
 }
 
 void ToolBoxConnector::doShowPopupMenu() {}
+
+void ToolBoxConnector::doSetMouseCursorLocked(const bool /* locked */) {}
 
 } // namespace tb::ui

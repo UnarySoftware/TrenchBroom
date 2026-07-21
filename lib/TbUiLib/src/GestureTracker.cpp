@@ -28,6 +28,11 @@ namespace tb::ui
 
 GestureTracker::~GestureTracker() = default;
 
+bool GestureTracker::locksMouseCursor() const
+{
+  return false;
+}
+
 void GestureTracker::modifierKeyChange(const InputState&) {}
 
 void GestureTracker::mouseScroll(const InputState&) {}

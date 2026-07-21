@@ -166,6 +166,11 @@ bool ToolBox::dragging() const
   return m_gestureTracker != nullptr;
 }
 
+bool ToolBox::locksMouseCursor() const
+{
+  return m_gestureTracker && m_gestureTracker->locksMouseCursor();
+}
+
 void ToolBox::startMouseDrag(ToolChain& chain, const InputState& inputState)
 {
   if (m_enabled)

@@ -40,6 +40,13 @@ public:
   virtual ~GestureTracker();
 
   /**
+   * Returns whether this gesture consumes relative mouse motion only. If so, the mouse
+   * cursor is hidden and pinned to its current position for the duration of the gesture,
+   * so that the gesture does not stop once the cursor reaches the edge of the screen.
+   */
+  virtual bool locksMouseCursor() const;
+
+  /**
    * Called when a modifier key is pressed or released. The given input state represents
    * the state after the key was pressed or released.
    */

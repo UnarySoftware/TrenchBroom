@@ -29,6 +29,7 @@ class QComboBox;
 namespace tb::ui
 {
 class SliderWithLabel;
+class SpinControl;
 
 class ViewPreferencePane : public PreferencePane
 {
@@ -40,6 +41,8 @@ private:
   SliderWithLabel* m_gridAlphaSlider = nullptr;
   SliderWithLabel* m_fovSlider = nullptr;
   QCheckBox* m_showAxes = nullptr;
+  QCheckBox* m_showRealSize = nullptr;
+  SpinControl* m_centimetersPerUnit = nullptr;
   QComboBox* m_filterModeCombo = nullptr;
   QCheckBox* m_enableMsaa = nullptr;
   QComboBox* m_themeCombo = nullptr;
@@ -68,6 +71,8 @@ private slots:
   void gridAlphaChanged(int value);
   void fovChanged(int value);
   void showAxesChanged(int state);
+  void showRealSizeChanged(int state);
+  void centimetersPerUnitChanged(double value);
   void enableMsaaChanged(int state);
   void filterModeChanged(int index);
   void themeChanged(int index);
